@@ -69,14 +69,14 @@ URL format: `intelligenceretail:?param1=value1&param2=value2`.
 | `summaryReport` | Opens a summary report | Screen in Ailet |
 | `showVisitReport` | With `task_id`, opens the task report. Without `task_id`, opens the store card with the task list, or the summary report if there are no tasks | Screen in Ailet |
 | `sync` | Starts background photo upload and report download | `IR_RESULT_OK` if there was data in the queue. `IR_RESULT_EMPTY` if there is nothing to send |
-| `syncWithProgress` | Restarts photo uploads and report downloads while displaying the sync progress on the screen in the Ailet app. | `IR_RESULT_OK` if all data is synced successfully. `IR_RESULT_INPROGRESS` if there is still data left to sync. Returns `IR_ERROR_NO_INET` if there is no internet connection when the method is called and data is waiting to be synced. Additionally, every return value includes complete data statistics. See the full structure [HERE](https://github.com/intrtl/AiletLibraryExamples/blob/master/iOS/IrDeeplinkExample/sync_with_progress.md). |
+| `syncWithProgress` | Restarts the send queue and shows the synchronization screen. The `sync` method is unchanged. Available from version `6.11` | JSON statistics in the `result` query parameter |
 | `syncCatalogs` | Authorizes the user and downloads catalogs. A repeat call pulls updates | `IR_RESULT_OK` |
 
 ### Call parameters
 
 | Parameter | Required | Methods | Description |
 | --- | --- | --- | --- |
-| `method` | Yes | All | Method name: `visit`, `report`, `summaryReport`, `showVisitReport`, `sync`, `syncWithProgress` `syncCatalogs` |
+| `method` | Yes | All | Method name: `visit`, `report`, `summaryReport`, `showVisitReport`, `sync`, `syncWithProgress`, `syncCatalogs` |
 | `login` | Yes | All | User login |
 | `password` | Yes | All | User password |
 | `user_id` | Yes if sign-in uses an external ID | All | External user ID |
@@ -143,11 +143,56 @@ See the [report examples](#report-examples).
 | `notDetectedPhotosCounter` | `Int` | No | Number of photos with no report, including unsent ones. If `task_id` is passed — in the task |
 | `report` | JSON | No | Visit report. If `task_id` is passed — task report |
 
+### syncWithProgress response format
+
+The `syncWithProgress` method returns JSON that differs from the [other methods](#response-data-format). It does not include `photosCounter` and `report`.
+
+| Key | Type | Description |
+| --- | --- | --- |
+| `sync_state` | `String` | Synchronization status |
+| `sync_state_code` | `Int` | Status code |
+| `photos_sent` | Object | Sent photos. `completed` — sent and already recognized. `total` — all photos except deleted ones |
+| `photo_reports_received` | Object | Photos for which a realogram was received. Deleted photos are not included |
+| `visit_reports_received` | Object | Visits for which a widget was received. `total` — visits with non-deleted photos |
+| `miss_reasons_sent` | Object | Absence reasons. `visits_count` — number of visits with these reasons |
+| `task_anket_sent` | Object | Task questionnaires with at least one answer. `completed` — tasks for which every filled answer was sent. `visits_count` — number of such visits |
+
+Example:
+
+```json
+{
+  "sync_state": "IR_RESULT_INPROGRESS",
+  "sync_state_code": 16,
+  "photos_sent": {
+    "completed": 12,
+    "total": 20
+  },
+  "photo_reports_received": {
+    "completed": 8,
+    "total": 20
+  },
+  "visit_reports_received": {
+    "completed": 3,
+    "total": 5
+  },
+  "miss_reasons_sent": {
+    "completed": 4,
+    "total": 6,
+    "visits_count": 2
+  },
+  "task_anket_sent": {
+    "completed": 10,
+    "total": 10,
+    "visits_count": 3
+  }
+}
+```
+
 ### Statuses
 
 | Status | Code | Description |
 | --- | --- | --- |
-| `IR_RESULT_OK` | 1 | The method completed successfully. For `sync`: there was data in the queue, synchronization started |
+| `IR_RESULT_OK` | 1 | The method completed successfully. For `sync`: there was data in the queue, synchronization started. For `syncWithProgress`: all data is synchronized |
 | `IR_RESULT_EMPTY` | 2 | No data. For `sync`: nothing to send — photos already uploaded, reports received |
 | `IR_ERROR` | 5 | Unknown error |
 | `IR_ERROR_NO_INET` | 6 | No internet |
@@ -155,7 +200,7 @@ See the [report examples](#report-examples).
 | `IR_ERROR_STORE_ID_INCORRECT` | 10 | Invalid store ID |
 | `IR_ERROR_VISIT_ID_INCORRECT` | 12 | Invalid visit ID |
 | `IR_ERROR_AUTH` | 13 | Authorization error |
-| `IR_RESULT_INPROGRESS` | 16 | Data is still being processed |
+| `IR_RESULT_INPROGRESS` | 16 | Data is still being processed. For `syncWithProgress`: synchronization is not complete |
 | `IR_ERROR_NOVISIT` | 17 | Visit with the specified ID was not found |
 
 ### Which reports arrive in the response
@@ -228,6 +273,23 @@ To force photo upload and report download:
 1. Call the `sync` method.
 2. If the status is `IR_RESULT_OK`, synchronization started: there was data in the queue.
 3. If the status is `IR_RESULT_EMPTY`, there is nothing to send: photos already uploaded, reports received.
+
+### Synchronization with progress
+
+To wait for the upload and get the numbers, call `syncWithProgress`. While the synchronization screen is open, Ailet does not go to the background.
+
+The method restarts the queue, resends stuck photos, and synchronizes photos, realograms, visit widgets, questionnaire answers, and absence reasons.
+
+The screen opens only when there is data to synchronize and an internet connection. If you close the screen before synchronization finishes, Ailet warns that it is not complete. After you confirm the close, your app receives the statistics at that moment. The upload continues in the background for as long as iOS allows.
+
+Synchronization is complete when all data shown on the screen has been sent or received. The screen shows "Synchronization is complete, all reports have been received." Close the screen to return to your app.
+
+| Situation | Screen | `sync_state` | `sync_state_code` |
+| --- | --- | --- | --- |
+| All data is already synchronized | Does not open | `IR_RESULT_OK` | 1 |
+| No internet | Does not open | `IR_ERROR_NO_INET` | 6 |
+| The screen was closed before synchronization finished | Was open | `IR_RESULT_INPROGRESS` | 16 |
+| Synchronization is complete and the screen is closed | Was open | `IR_RESULT_OK` | 1 |
 
 ## Scenario example
 
