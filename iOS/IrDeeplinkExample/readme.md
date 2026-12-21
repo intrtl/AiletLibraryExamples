@@ -69,13 +69,14 @@ URL format: `intelligenceretail:?param1=value1&param2=value2`.
 | `summaryReport` | Opens a summary report | Screen in Ailet |
 | `showVisitReport` | With `task_id`, opens the task report. Without `task_id`, opens the store card with the task list, or the summary report if there are no tasks | Screen in Ailet |
 | `sync` | Starts background photo upload and report download | `IR_RESULT_OK` if there was data in the queue. `IR_RESULT_EMPTY` if there is nothing to send |
+| `syncWithProgress` | Restarts photo uploads and report downloads while displaying the sync progress on the screen in the Ailet app. | `IR_RESULT_OK` if all data is synced successfully. `IR_RESULT_INPROGRESS` if there is still data left to sync. Returns `IR_ERROR_NO_INET` if there is no internet connection when the method is called and data is waiting to be synced. Additionally, every return value includes complete data statistics. See the full structure [HERE](https://github.com/intrtl/AiletLibraryExamples/blob/master/iOS/IrDeeplinkExample/sync_with_progress.md). |
 | `syncCatalogs` | Authorizes the user and downloads catalogs. A repeat call pulls updates | `IR_RESULT_OK` |
 
 ### Call parameters
 
 | Parameter | Required | Methods | Description |
 | --- | --- | --- | --- |
-| `method` | Yes | All | Method name: `visit`, `report`, `summaryReport`, `showVisitReport`, `sync`, `syncCatalogs` |
+| `method` | Yes | All | Method name: `visit`, `report`, `summaryReport`, `showVisitReport`, `sync`, `syncWithProgress` `syncCatalogs` |
 | `login` | Yes | All | User login |
 | `password` | Yes | All | User password |
 | `user_id` | Yes if sign-in uses an external ID | All | External user ID |
